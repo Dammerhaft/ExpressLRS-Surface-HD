@@ -17,6 +17,9 @@ CONSEQUENTIAL DAMAGES, FOR ANY REASON WHATSOEVER.
 #include "SerialDisplayport.h"
 #include "OTA.h"
 #include "options.h"
+#include "devAnalogVbat.h"
+
+static constexpr uint8_t MSP_ANALOG = 110;
 
 void SerialDisplayport::send(uint8_t messageID, void * payload, uint8_t size, Stream * _stream)
 {
@@ -58,6 +61,21 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
 
     // Send extended status MSP
     send(MSP_STATUS_EX, &status, sizeof(status), _outputPort);
+
+    const uint32_t millivolts = Vbat_getMillivolts();
+    if (millivolts != 0)
+    {
+        const uint32_t decivolts = (millivolts + 50) / 100;
+        const uint16_t centivolts = (millivolts + 5) / 10;
+        // MSP_ANALOG carries legacy voltage, mAh, RSSI, current and precise voltage.
+        uint8_t analog[] = {
+            static_cast<uint8_t>(decivolts > 255 ? 255 : decivolts),
+            0, 0, 0, 0, 0, 0,
+            static_cast<uint8_t>(centivolts),
+            static_cast<uint8_t>(centivolts >> 8)
+        };
+        send(MSP_ANALOG, analog, sizeof(analog), _outputPort);
+    }
 
     return MSP_MSG_PERIOD_MS;   // Send MSP msgs to DJI at 10Hz
 }

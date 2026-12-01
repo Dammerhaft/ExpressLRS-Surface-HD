@@ -37,6 +37,7 @@ static MedianAvgFilter<voltageAnalogStorage_t, VBAT_SMOOTH_CNT> voltageSmooth[VO
 static bool voltageSourceConnected[VOLTAGE_SOURCE_COUNT];
 static uint8_t vbatUpdateScale;
 static bool calibrationActive;
+static uint32_t packMillivolts;
 
 static const voltageSource_t voltageSources[VOLTAGE_SOURCE_COUNT] = {
     {HARDWARE_vbat, HARDWARE_vbat_offset, HARDWARE_vbat_scale, HARDWARE_vbat_atten, HARDWARE_vbat_noreading},
@@ -63,6 +64,11 @@ void Vbat_enableSlowUpdate(bool enable)
 void Vbat_setCalibrationActive(bool active)
 {
     calibrationActive = active;
+}
+
+uint32_t Vbat_getMillivolts()
+{
+    return calibrationActive ? 0 : packMillivolts;
 }
 
 static bool sourceIsDefined(uint8_t sourceIdx)
@@ -236,7 +242,18 @@ static int timeout()
 #endif
 
         if (voltageSourceConnected[sourceIdx] && voltageSmooth[sourceIdx].add(adc) == 0)
+        {
+            if (sourceIdx == 0)
+            {
+                const int32_t millivolts = adcToMilliVolts(0, readSmoothedAdc(0));
+                packMillivolts = millivolts > 0 ? millivolts : 0;
+            }
             shouldReport = true;
+        }
+        else if (sourceIdx == 0 && !voltageSourceConnected[0])
+        {
+            packMillivolts = 0;
+        }
     }
 
     if (shouldReport && connectionState == connected)
