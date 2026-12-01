@@ -134,17 +134,32 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
     if (linked && frameAvailable)
     {
         const int throttle = constrain(static_cast<int>(channelData[1]), CRSF_CHANNEL_VALUE_1000, CRSF_CHANNEL_VALUE_2000);
-        const int travel = abs(throttle - CRSF_CHANNEL_VALUE_MID);
-        const int fullTravel = throttle >= CRSF_CHANNEL_VALUE_MID
+        const int travel = throttle - CRSF_CHANNEL_VALUE_MID;
+        const int fullTravel = travel >= 0
             ? CRSF_CHANNEL_VALUE_2000 - CRSF_CHANNEL_VALUE_MID
             : CRSF_CHANNEL_VALUE_MID - CRSF_CHANNEL_VALUE_1000;
-        snprintf(text, sizeof(text), "THR %d%%", (travel * 100 + fullTravel / 2) / fullTravel);
+        const int magnitude = (abs(travel) * 100 + fullTravel / 2) / fullTravel;
+        const int percent = travel < 0 ? -magnitude : magnitude;
+        snprintf(text, sizeof(text), percent == 0 ? "THR %d%%" : "THR %+d%%", percent);
         writeItem(SurfaceThrottle, text);
 
-        const int steering = channelData[0];
+        const int steering = constrain(static_cast<int>(channelData[0]), CRSF_CHANNEL_VALUE_1000, CRSF_CHANNEL_VALUE_2000)
+            - CRSF_CHANNEL_VALUE_MID;
         constexpr int steeringDeadband = 40;
-        writeItem(SurfaceSteering, steering < CRSF_CHANNEL_VALUE_MID - steeringDeadband ? "STR LEFT" :
-            steering > CRSF_CHANNEL_VALUE_MID + steeringDeadband ? "STR RIGHT" : "STR CENTER");
+        if (abs(steering) <= steeringDeadband)
+        {
+            writeItem(SurfaceSteering, "STR  |");
+        }
+        else
+        {
+            const int fullSteering = steering < 0
+                ? CRSF_CHANNEL_VALUE_MID - CRSF_CHANNEL_VALUE_1000
+                : CRSF_CHANNEL_VALUE_2000 - CRSF_CHANNEL_VALUE_MID;
+            const int arrowIndex = (abs(steering) - steeringDeadband - 1) * 3 / (fullSteering - steeringDeadband);
+            static constexpr const char *left[] = {"STR <", "STR <<", "STR <<<"};
+            static constexpr const char *right[] = {"STR >", "STR >>", "STR >>>"};
+            writeItem(SurfaceSteering, steering < 0 ? left[arrowIndex] : right[arrowIndex]);
+        }
     }
     else
     {

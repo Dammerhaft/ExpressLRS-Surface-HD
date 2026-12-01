@@ -35,8 +35,8 @@ class RxOptionsPanel extends LitElement {
                     persist across reboots, but <b>will be reset</b> when the firmware is reflashed.</p>
                 <form id='upload_options' method='POST' action="/options">
                     <h2>Surface DisplayPort OSD</h2>
-                    <p>Coordinates start at zero in the top left of the 50 × 18 canvas. Throttle shows
-                        travel from the center of CH2 in either direction.</p>
+                    <p>Coordinates start at zero in the top left of the 50 × 18 canvas. Throttle shows signed
+                        travel from the center of CH2 (+ forward, − reverse).</p>
                     ${osdItems.map(([key, label]) => html`
                         <fieldset>
                             <legend>${label}</legend>

@@ -221,7 +221,7 @@ static void options_LoadFromFlashOrFile(EspFlashStream &strmFlash)
         const JsonArrayConst item = osd[surfaceOsdKeys[i]].as<JsonArrayConst>();
         surfaceOsd[i] = {
             item[0] | true,
-            static_cast<uint8_t>(constrain(item[1] | 1, 0, SURFACE_OSD_COLS - 1)),
+            static_cast<uint8_t>(constrain(item[1] | 2, 0, SURFACE_OSD_COLS - 1)),
             static_cast<uint8_t>(constrain(item[2] | (surfaceOsdFirstRow + i), 0, SURFACE_OSD_ROWS - 1))
         };
     }
