@@ -34,6 +34,28 @@ class RxOptionsPanel extends LitElement {
                 <p><b>Override</b> options provided when the firmware was flashed. These changes will
                     persist across reboots, but <b>will be reset</b> when the firmware is reflashed.</p>
                 <form id='upload_options' method='POST' action="/options">
+                    <h2>Surface DisplayPort OSD</h2>
+                    <p>Coordinates start at zero in the top left of the 50 × 18 canvas. Throttle shows
+                        travel from the center of CH2 in either direction.</p>
+                    ${osdItems.map(([key, label]) => html`
+                        <fieldset>
+                            <legend>${label}</legend>
+                            <label><input type="checkbox" ?checked="${this.osd[key][0]}"
+                                @change="${e => this.setOsdItem(key, 0, e.target.checked)}"> Show</label>
+                            <label>Column <input type="number" min="0" max="49" required
+                                .value="${this.osd[key][1]}"
+                                @change="${e => this.setOsdItem(key, 1, e.target.valueAsNumber)}"></label>
+                            <label>Row <input type="number" min="0" max="17" required
+                                .value="${this.osd[key][2]}"
+                                @change="${e => this.setOsdItem(key, 2, e.target.valueAsNumber)}"></label>
+                        </fieldset>
+                    `)}
+                    <label>Low battery threshold (mV, 0 disables)
+                        <input type="number" min="0" max="60000" required .value="${this.osd['warning-mv']}"
+                            @change="${e => this.osd = {...this.osd, 'warning-mv': e.target.valueAsNumber}}">
+                    </label>
+                    <br>
+
                     <!-- FEATURE:HAS_SUBGHZ -->
                     <div class="mui-select">
                         <select id="domain" @change="${(e) => this.domain = parseInt(e.target.value)}">
@@ -86,28 +108,6 @@ class RxOptionsPanel extends LitElement {
                         />
                         <label for="force-tlm">Force telemetry OFF on this receiver</label>
                     </div>
-
-                    <h2>Surface DisplayPort OSD</h2>
-                    <p>Coordinates start at zero in the top left of the 50 × 18 canvas. Throttle shows
-                        travel from the center of CH2 in either direction.</p>
-                    ${osdItems.map(([key, label]) => html`
-                        <fieldset>
-                            <legend>${label}</legend>
-                            <label><input type="checkbox" ?checked="${this.osd[key][0]}"
-                                @change="${e => this.setOsdItem(key, 0, e.target.checked)}"> Show</label>
-                            <label>Column <input type="number" min="0" max="49" required
-                                .value="${this.osd[key][1]}"
-                                @change="${e => this.setOsdItem(key, 1, e.target.valueAsNumber)}"></label>
-                            <label>Row <input type="number" min="0" max="17" required
-                                .value="${this.osd[key][2]}"
-                                @change="${e => this.setOsdItem(key, 2, e.target.valueAsNumber)}"></label>
-                        </fieldset>
-                    `)}
-                    <label>Low battery threshold (mV, 0 disables)
-                        <input type="number" min="0" max="60000" required .value="${this.osd['warning-mv']}"
-                            @change="${e => this.osd = {...this.osd, 'warning-mv': e.target.valueAsNumber}}">
-                    </label>
-                    <br>
 
                     <button class="mui-btn mui-btn--primary"
                             ?disabled="${!this.checkChanged()}"

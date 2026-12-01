@@ -21,6 +21,7 @@ CONSEQUENTIAL DAMAGES, FOR ANY REASON WHATSOEVER.
 #include "devAnalogVbat.h"
 
 static constexpr uint8_t MSP_ANALOG = 110;
+static constexpr uint8_t MSP_BATTERY_STATE = 130;
 static constexpr uint8_t MSP_DISPLAYPORT = 182;
 enum DisplayPortCommand : uint8_t { DisplayHeartbeat = 0, DisplayClear = 2, DisplayWrite = 3, DisplayDraw = 4, DisplaySetOptions = 5 };
 static constexpr uint8_t DISPLAY_HD_50X18 = 1;
@@ -79,6 +80,13 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
             static_cast<uint8_t>(centivolts >> 8)
         };
         send(MSP_ANALOG, analog, sizeof(analog), _outputPort);
+
+        // The native DJI voltage readout uses byte 3 of the Betaflight battery-state reply.
+        // The receiver measures pack voltage only, so cell count, capacity and current are unknown.
+        uint8_t batteryState[] = {
+            0, 0, 0, analog[0], 0, 0, 0, 0, 0, analog[7], analog[8]
+        };
+        send(MSP_BATTERY_STATE, batteryState, sizeof(batteryState), _outputPort);
     }
 
     // Repeat the canvas announcement so a late-booting air unit receives it.
@@ -135,8 +143,8 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
 
         const int steering = channelData[0];
         constexpr int steeringDeadband = 40;
-        writeItem(SurfaceSteering, steering < CRSF_CHANNEL_VALUE_MID - steeringDeadband ? "STR <<<" :
-            steering > CRSF_CHANNEL_VALUE_MID + steeringDeadband ? "STR >>>" : "STR  | ");
+        writeItem(SurfaceSteering, steering < CRSF_CHANNEL_VALUE_MID - steeringDeadband ? "STR LEFT" :
+            steering > CRSF_CHANNEL_VALUE_MID + steeringDeadband ? "STR RIGHT" : "STR CENTER");
     }
     else
     {

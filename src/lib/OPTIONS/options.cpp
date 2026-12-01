@@ -45,7 +45,7 @@ firmware_options_t firmwareOptions;
 SurfaceOsdPosition surfaceOsd[SurfaceOsdItemCount];
 uint16_t surfaceBatteryWarningMv;
 static constexpr const char *surfaceOsdKeys[] = {"lq", "rssi", "throttle", "steering", "battery"};
-static constexpr uint8_t surfaceOsdFirstRow = 12;
+static constexpr uint8_t surfaceOsdFirstRow = 13;
 #endif
 
 // hardware_init prototype here as it is called by options_init()
