@@ -22,7 +22,8 @@ CONSEQUENTIAL DAMAGES, FOR ANY REASON WHATSOEVER.
 
 static constexpr uint8_t MSP_ANALOG = 110;
 static constexpr uint8_t MSP_DISPLAYPORT = 182;
-enum DisplayPortCommand : uint8_t { DisplayHeartbeat = 0, DisplayClear = 2, DisplayWrite = 3, DisplayDraw = 4 };
+enum DisplayPortCommand : uint8_t { DisplayHeartbeat = 0, DisplayClear = 2, DisplayWrite = 3, DisplayDraw = 4, DisplaySetOptions = 5 };
+static constexpr uint8_t DISPLAY_HD_50X18 = 1;
 
 void SerialDisplayport::send(uint8_t messageID, void * payload, uint8_t size, Stream * _stream)
 {
@@ -78,6 +79,15 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
             static_cast<uint8_t>(centivolts >> 8)
         };
         send(MSP_ANALOG, analog, sizeof(analog), _outputPort);
+    }
+
+    // Repeat the canvas announcement so a late-booting air unit receives it.
+    const uint32_t now = millis();
+    if (m_lastCanvasOptions == 0 || now - m_lastCanvasOptions >= 1000)
+    {
+        uint8_t options[] = {DisplaySetOptions, 0, DISPLAY_HD_50X18};
+        send(MSP_DISPLAYPORT, options, sizeof(options), _outputPort);
+        m_lastCanvasOptions = now;
     }
 
     // Redraw the entire overlay so an expired battery warning leaves no stale text.

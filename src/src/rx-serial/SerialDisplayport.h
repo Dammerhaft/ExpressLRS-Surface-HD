@@ -55,6 +55,7 @@ private:
 
     uint8_t m_receivedBytes;
     uint32_t m_receivedTimestamp;
+    uint32_t m_lastCanvasOptions = 0;
 };
 
 #endif // defined(TARGET_RX)
