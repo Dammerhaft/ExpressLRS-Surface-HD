@@ -19,11 +19,16 @@ jobs:
           python-version: '3.10'
       - uses: actions/setup-node@v6
         with:
-          node-version: '20'
+          node-version: '22'
       - uses: actions/cache@v5
         with:
           path: ~/.platformio
           key: surface-pio-${{ runner.os }}-${{ hashFiles('src/targets/*.ini', 'src/platformio.ini') }}
+      - name: Build ESP8285 receiver WebUI
+        working-directory: src/html
+        run: |
+          npm ci
+          npm run build:sx128x-rx-8285
       - name: Install PlatformIO
         run: python -m pip install platformio wheel
       - name: Build unified receiver
@@ -54,11 +59,22 @@ jobs:
           import hashlib
           import json
           from pathlib import Path
+          import re
           import shutil
 
           from UnifiedConfiguration import appendToFirmware, findFirmwareEnd
 
           source = Path(".pio/build/Unified_ESP8285_2400_RX_via_UART/firmware.bin")
+          header = Path("html/headers/web-sx128x-rx-8285.h").read_text()
+          image_bytes = source.read_bytes()
+          for array in re.findall(r"PROGMEM = \{([^}]+)\};", header):
+              asset = bytes(int(value, 16) for value in re.findall(r"0x[0-9a-fA-F]{2}", array))
+              if asset.startswith(b"\x1f\x8b") and b"Surface DisplayPort OSD" in gzip.decompress(asset):
+                  assert asset in image_bytes, "Surface OSD WebUI asset is absent from firmware"
+                  break
+          else:
+              raise AssertionError("Surface OSD WebUI asset was not generated")
+
           with source.open("rb") as image:
               trailer = findFirmwareEnd(image)
               image.seek(trailer + 128 + 16)

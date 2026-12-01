@@ -46,8 +46,9 @@ SurfaceOsdPosition surfaceOsd[SurfaceOsdItemCount];
 uint16_t surfaceBatteryWarningMv;
 uint16_t surfaceBatteryEmptyMv;
 uint16_t surfaceBatteryFullMv;
-static constexpr const char *surfaceOsdKeys[] = {"lq", "rssi", "throttle", "steering", "battery", "battery-warning"};
-static constexpr uint8_t surfaceOsdFirstRow = 13;
+int8_t surfaceRssiWarningDbm;
+static constexpr const char *surfaceOsdKeys[] = {"lq", "rssi", "throttle", "steering", "battery", "battery-warning", "rssi-warning"};
+static constexpr uint8_t surfaceOsdFirstRow = 14;
 #endif
 
 // hardware_init prototype here as it is called by options_init()
@@ -103,6 +104,7 @@ void saveOptions(Stream &stream, bool customised)
     osd["warning-mv"] = surfaceBatteryWarningMv;
     osd["empty-mv"] = surfaceBatteryEmptyMv;
     osd["full-mv"] = surfaceBatteryFullMv;
+    osd["rssi-warning-dbm"] = surfaceRssiWarningDbm;
     #endif
     doc["is-airport"] = firmwareOptions.is_airport;
     doc["domain"] = firmwareOptions.domain;
@@ -223,9 +225,9 @@ static void options_LoadFromFlashOrFile(EspFlashStream &strmFlash)
     for (uint8_t i = 0; i < SurfaceOsdItemCount; ++i)
     {
         const JsonArrayConst item = osd[surfaceOsdKeys[i]].as<JsonArrayConst>();
-        const bool warning = i == SurfaceBatteryWarning;
-        const int defaultX = warning ? 22 : 3;
-        const int defaultY = warning ? 14 : surfaceOsdFirstRow + i;
+        const bool warning = i >= SurfaceBatteryWarning;
+        const int defaultX = warning ? 21 : 3;
+        const int defaultY = warning ? 14 + (i - SurfaceBatteryWarning) : surfaceOsdFirstRow + i;
         surfaceOsd[i] = {
             item[0] | true,
             static_cast<uint8_t>(constrain(item[1] | defaultX, 0, SURFACE_OSD_COLS - 1)),
@@ -235,6 +237,7 @@ static void options_LoadFromFlashOrFile(EspFlashStream &strmFlash)
     surfaceBatteryWarningMv = constrain(osd["warning-mv"] | 7000, 0, 60000);
     surfaceBatteryEmptyMv = constrain(osd["empty-mv"] | 6600, 1, 59999);
     surfaceBatteryFullMv = constrain(osd["full-mv"] | 8400, surfaceBatteryEmptyMv + 1, 60000);
+    surfaceRssiWarningDbm = constrain(osd["rssi-warning-dbm"] | -95, -127, 0);
     #endif
     firmwareOptions.domain = doc["domain"] | 0;
     firmwareOptions.flash_discriminator = doc["flash-discriminator"] | 0U;

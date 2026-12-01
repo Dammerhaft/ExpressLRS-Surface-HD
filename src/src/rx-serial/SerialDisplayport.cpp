@@ -115,6 +115,7 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
     };
 
     char text[30];
+    const bool warningVisible = (now / 500) % 2 == 0;
     const bool linked = connectionState == connected && !failsafe;
     if (linked)
     {
@@ -123,6 +124,11 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
         const unsigned rssi = linkStats.active_antenna ? linkStats.uplink_RSSI_2 : linkStats.uplink_RSSI_1;
         snprintf(text, sizeof(text), "RSSI -%u", rssi);
         writeItem(SurfaceRssi, text);
+        if (warningVisible && surfaceRssiWarningDbm < 0
+            && rssi > static_cast<unsigned>(-surfaceRssiWarningDbm))
+        {
+            writeItem(SurfaceRssiWarning, "LOW RSSI");
+        }
 
     }
     else
@@ -176,7 +182,7 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
         snprintf(text, sizeof(text), "BAT %d%%", (aboveEmpty * 100 + range / 2) / range);
         writeItem(SurfaceBattery, text);
 
-        if (millivolts < surfaceBatteryWarningMv && (now / 500) % 2 == 0)
+        if (millivolts < surfaceBatteryWarningMv && warningVisible)
             writeItem(SurfaceBatteryWarning, "LOW BAT");
     }
 

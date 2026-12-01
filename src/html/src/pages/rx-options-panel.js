@@ -5,7 +5,8 @@ import {elrsState, saveOptionsAndConfig} from "../utils/state.js"
 import {postWithFeedback} from "../utils/feedback.js"
 
 const osdItems = [['lq', 'Link quality'], ['rssi', 'RSSI (dBm)'], ['throttle', 'Throttle (CH2)'],
-    ['steering', 'Steering (CH1)'], ['battery', 'Battery percentage'], ['battery-warning', 'Low battery warning']]
+    ['steering', 'Steering (CH1)'], ['battery', 'Battery percentage'], ['battery-warning', 'Low battery warning'],
+    ['rssi-warning', 'Low RSSI warning']]
 
 @customElement('rx-options-panel')
 class RxOptionsPanel extends LitElement {
@@ -35,7 +36,7 @@ class RxOptionsPanel extends LitElement {
                     persist across reboots, but <b>will be reset</b> when the firmware is reflashed.</p>
                 <form id='upload_options' method='POST' action="/options">
                     <h2>Surface DisplayPort OSD</h2>
-                    <p>Coordinates start at zero in the top left of the 50 × 18 canvas. Throttle shows travel from
+                    <p>Coordinates start at zero in the top left of the 50 × 20 positioning grid. Throttle shows travel from
                         the center of CH2 (F forward, B reverse).</p>
                     ${osdItems.map(([key, label]) => html`
                         <fieldset>
@@ -45,7 +46,7 @@ class RxOptionsPanel extends LitElement {
                             <label>Column <input type="number" min="0" max="49" required
                                 .value="${this.osd[key][1]}"
                                 @change="${e => this.setOsdItem(key, 1, e.target.valueAsNumber)}"></label>
-                            <label>Row <input type="number" min="0" max="17" required
+                            <label>Row <input type="number" min="0" max="19" required
                                 .value="${this.osd[key][2]}"
                                 @change="${e => this.setOsdItem(key, 2, e.target.valueAsNumber)}"></label>
                         </fieldset>
@@ -65,6 +66,10 @@ class RxOptionsPanel extends LitElement {
                     <label>Low battery threshold (mV, 0 disables)
                         <input type="number" min="0" max="60000" required .value="${this.osd['warning-mv']}"
                             @change="${e => this.osd = {...this.osd, 'warning-mv': e.target.valueAsNumber}}">
+                    </label>
+                    <label>Low RSSI threshold (dBm, 0 disables)
+                        <input type="number" min="-127" max="0" required .value="${this.osd['rssi-warning-dbm']}"
+                            @change="${e => this.osd = {...this.osd, 'rssi-warning-dbm': e.target.valueAsNumber}}">
                     </label>
                     <br>
 
