@@ -56,6 +56,21 @@ extern char device_name[];
 extern firmware_options_t firmwareOptions;
 extern bool options_init();
 
+#if defined(TARGET_RX)
+enum SurfaceOsdItem : uint8_t {
+    SurfaceLq, SurfaceRssi, SurfaceThrottle, SurfaceSteering, SurfaceBattery, SurfaceOsdItemCount
+};
+constexpr uint8_t SURFACE_OSD_COLS = 50;
+constexpr uint8_t SURFACE_OSD_ROWS = 18;
+struct SurfaceOsdPosition {
+    bool enabled;
+    uint8_t x;
+    uint8_t y;
+};
+extern SurfaceOsdPosition surfaceOsd[SurfaceOsdItemCount];
+extern uint16_t surfaceBatteryWarningMv;
+#endif
+
 #if !defined(UNIT_TEST)
 extern char product_name[];
 extern uint32_t logo_image;

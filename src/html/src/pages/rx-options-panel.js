@@ -4,6 +4,9 @@ import {_renderOptions, _uintInput} from "../utils/libs.js"
 import {elrsState, saveOptionsAndConfig} from "../utils/state.js"
 import {postWithFeedback} from "../utils/feedback.js"
 
+const osdItems = [['lq', 'Link quality'], ['rssi', 'RSSI (dBm)'], ['throttle', 'Throttle (CH2)'],
+    ['steering', 'Steering (CH1)'], ['battery', 'Low battery warning']]
+
 @customElement('rx-options-panel')
 class RxOptionsPanel extends LitElement {
     @state() accessor domain
@@ -11,6 +14,7 @@ class RxOptionsPanel extends LitElement {
     @state() accessor lockOnFirst
     @state() accessor modelId
     @state() accessor forceTlmOff
+    @state() accessor osd
 
     createRenderRoot() {
         this.domain = elrsState.options.domain
@@ -18,6 +22,7 @@ class RxOptionsPanel extends LitElement {
         this.enableModelMatch = elrsState.config.modelid!==undefined && elrsState.config.modelid !== 255
         this.modelId = elrsState.config.modelid===undefined ? 0 : elrsState.config.modelid
         this.forceTlmOff = elrsState.config['force-tlm']
+        this.osd = {...elrsState.options['surface-osd']}
         this.save = this.save.bind(this)
         return this
     }
@@ -82,6 +87,28 @@ class RxOptionsPanel extends LitElement {
                         <label for="force-tlm">Force telemetry OFF on this receiver</label>
                     </div>
 
+                    <h2>Surface DisplayPort OSD</h2>
+                    <p>Coordinates start at zero in the top left of the 50 × 18 canvas. Throttle shows
+                        travel from the center of CH2 in either direction.</p>
+                    ${osdItems.map(([key, label]) => html`
+                        <fieldset>
+                            <legend>${label}</legend>
+                            <label><input type="checkbox" ?checked="${this.osd[key][0]}"
+                                @change="${e => this.setOsdItem(key, 0, e.target.checked)}"> Show</label>
+                            <label>Column <input type="number" min="0" max="49" required
+                                .value="${this.osd[key][1]}"
+                                @change="${e => this.setOsdItem(key, 1, e.target.valueAsNumber)}"></label>
+                            <label>Row <input type="number" min="0" max="17" required
+                                .value="${this.osd[key][2]}"
+                                @change="${e => this.setOsdItem(key, 2, e.target.valueAsNumber)}"></label>
+                        </fieldset>
+                    `)}
+                    <label>Low battery threshold (mV, 0 disables)
+                        <input type="number" min="0" max="60000" required .value="${this.osd['warning-mv']}"
+                            @change="${e => this.osd = {...this.osd, 'warning-mv': e.target.valueAsNumber}}">
+                    </label>
+                    <br>
+
                     <button class="mui-btn mui-btn--primary"
                             ?disabled="${!this.checkChanged()}"
                             @click="${this.save}"
@@ -100,14 +127,22 @@ class RxOptionsPanel extends LitElement {
         `
     }
 
+    setOsdItem(key, index, value) {
+        const item = [...this.osd[key]]
+        item[index] = value
+        this.osd = {...this.osd, [key]: item}
+    }
+
     save(e) {
         e.preventDefault()
+        if (!e.currentTarget.form.reportValidity()) return
         const changes = {
             options: {
                 // FEATURE: HAS_SUBGHZ
                 'domain': this.domain,
                 // /FEATURE: HAS_SUBGHZ
                 'lock-on-first-connection': this.lockOnFirst,
+                'surface-osd': this.osd,
             },
             config: {
                 'modelid': this.enableModelMatch ? this.modelId : 255,
@@ -129,6 +164,7 @@ class RxOptionsPanel extends LitElement {
         changed |= this.enableModelMatch && this.modelId !== elrsState.config['modelid']
         changed |= !this.enableModelMatch && this.modelId !== 255
         changed |= this.forceTlmOff !== elrsState.config['force-tlm']
+        changed |= JSON.stringify(this.osd) !== JSON.stringify(elrsState.options['surface-osd'])
         return !!changed
     }
 }

@@ -41,6 +41,13 @@ uint32_t logo_image;
 
 firmware_options_t firmwareOptions;
 
+#if defined(TARGET_RX)
+SurfaceOsdPosition surfaceOsd[SurfaceOsdItemCount];
+uint16_t surfaceBatteryWarningMv;
+static constexpr const char *surfaceOsdKeys[] = {"lq", "rssi", "throttle", "steering", "battery"};
+static constexpr uint8_t surfaceOsdFirstRow = 12;
+#endif
+
 // hardware_init prototype here as it is called by options_init()
 extern bool hardware_init(EspFlashStream &strmFlash);
 
@@ -83,6 +90,15 @@ void saveOptions(Stream &stream, bool customised)
     doc["rcvr-uart-baud"] = firmwareOptions.uart_baud;
     doc["lock-on-first-connection"] = firmwareOptions.lock_on_first_connection;
     doc["dji-permanently-armed"] = firmwareOptions.dji_permanently_armed;
+    JsonObject osd = doc["surface-osd"].to<JsonObject>();
+    for (uint8_t i = 0; i < SurfaceOsdItemCount; ++i)
+    {
+        JsonArray item = osd[surfaceOsdKeys[i]].to<JsonArray>();
+        item.add(surfaceOsd[i].enabled);
+        item.add(surfaceOsd[i].x);
+        item.add(surfaceOsd[i].y);
+    }
+    osd["warning-mv"] = surfaceBatteryWarningMv;
     #endif
     doc["is-airport"] = firmwareOptions.is_airport;
     doc["domain"] = firmwareOptions.domain;
@@ -199,6 +215,17 @@ static void options_LoadFromFlashOrFile(EspFlashStream &strmFlash)
     #endif
     firmwareOptions.lock_on_first_connection = doc["lock-on-first-connection"] | true;
     firmwareOptions.dji_permanently_armed = doc["dji-permanently-armed"] | false;
+    const JsonObjectConst osd = doc["surface-osd"].as<JsonObjectConst>();
+    for (uint8_t i = 0; i < SurfaceOsdItemCount; ++i)
+    {
+        const JsonArrayConst item = osd[surfaceOsdKeys[i]].as<JsonArrayConst>();
+        surfaceOsd[i] = {
+            item[0] | true,
+            static_cast<uint8_t>(constrain(item[1] | 1, 0, SURFACE_OSD_COLS - 1)),
+            static_cast<uint8_t>(constrain(item[2] | (surfaceOsdFirstRow + i), 0, SURFACE_OSD_ROWS - 1))
+        };
+    }
+    surfaceBatteryWarningMv = constrain(osd["warning-mv"] | 7000, 0, 60000);
     #endif
     firmwareOptions.domain = doc["domain"] | 0;
     firmwareOptions.flash_discriminator = doc["flash-discriminator"] | 0U;

@@ -16,10 +16,13 @@ CONSEQUENTIAL DAMAGES, FOR ANY REASON WHATSOEVER.
 
 #include "SerialDisplayport.h"
 #include "OTA.h"
+#include "common.h"
 #include "options.h"
 #include "devAnalogVbat.h"
 
 static constexpr uint8_t MSP_ANALOG = 110;
+static constexpr uint8_t MSP_DISPLAYPORT = 182;
+enum DisplayPortCommand : uint8_t { DisplayHeartbeat = 0, DisplayClear = 2, DisplayWrite = 3, DisplayDraw = 4 };
 
 void SerialDisplayport::send(uint8_t messageID, void * payload, uint8_t size, Stream * _stream)
 {
@@ -76,6 +79,70 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
         };
         send(MSP_ANALOG, analog, sizeof(analog), _outputPort);
     }
+
+    // Redraw the entire overlay so an expired battery warning leaves no stale text.
+    uint8_t command = DisplayHeartbeat;
+    send(MSP_DISPLAYPORT, &command, 1, _outputPort);
+    command = DisplayClear;
+    send(MSP_DISPLAYPORT, &command, 1, _outputPort);
+
+    const auto writeItem = [this](SurfaceOsdItem item, const char *text) {
+        const auto &position = surfaceOsd[item];
+        if (!position.enabled)
+            return;
+        uint8_t payload[34] = {DisplayWrite, position.y, position.x, 0};
+        const size_t length = min(strlen(text), static_cast<size_t>(SURFACE_OSD_COLS - position.x));
+        memcpy(payload + 4, text, length);
+        send(MSP_DISPLAYPORT, payload, length + 4, _outputPort);
+    };
+
+    char text[30];
+    const bool linked = connectionState == connected && !failsafe;
+    if (linked)
+    {
+        snprintf(text, sizeof(text), "LQ %u%%", static_cast<unsigned>(linkStats.uplink_Link_quality));
+        writeItem(SurfaceLq, text);
+        const unsigned rssi = linkStats.active_antenna ? linkStats.uplink_RSSI_2 : linkStats.uplink_RSSI_1;
+        snprintf(text, sizeof(text), "RSSI -%u dBm", rssi);
+        writeItem(SurfaceRssi, text);
+
+    }
+    else
+    {
+        writeItem(SurfaceLq, "LQ 0%");
+        writeItem(SurfaceRssi, "RSSI -- dBm");
+    }
+
+    if (linked && frameAvailable)
+    {
+        const int throttle = constrain(static_cast<int>(channelData[1]), CRSF_CHANNEL_VALUE_1000, CRSF_CHANNEL_VALUE_2000);
+        const int travel = abs(throttle - CRSF_CHANNEL_VALUE_MID);
+        const int fullTravel = throttle >= CRSF_CHANNEL_VALUE_MID
+            ? CRSF_CHANNEL_VALUE_2000 - CRSF_CHANNEL_VALUE_MID
+            : CRSF_CHANNEL_VALUE_MID - CRSF_CHANNEL_VALUE_1000;
+        snprintf(text, sizeof(text), "THR %d%%", (travel * 100 + fullTravel / 2) / fullTravel);
+        writeItem(SurfaceThrottle, text);
+
+        const int steering = channelData[0];
+        constexpr int steeringDeadband = 40;
+        writeItem(SurfaceSteering, steering < CRSF_CHANNEL_VALUE_MID - steeringDeadband ? "STR <<<" :
+            steering > CRSF_CHANNEL_VALUE_MID + steeringDeadband ? "STR >>>" : "STR  | ");
+    }
+    else
+    {
+        writeItem(SurfaceThrottle, "THR --%");
+        writeItem(SurfaceSteering, "STR --");
+    }
+
+    if (millivolts && millivolts < surfaceBatteryWarningMv)
+    {
+        const unsigned centivolts = (millivolts + 5) / 10;
+        snprintf(text, sizeof(text), "LOW BAT %u.%02uV", centivolts / 100, centivolts % 100);
+        writeItem(SurfaceBattery, text);
+    }
+
+    command = DisplayDraw;
+    send(MSP_DISPLAYPORT, &command, 1, _outputPort);
 
     return MSP_MSG_PERIOD_MS;   // Send MSP msgs to DJI at 10Hz
 }
