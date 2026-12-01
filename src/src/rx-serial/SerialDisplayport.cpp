@@ -121,14 +121,14 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
         snprintf(text, sizeof(text), "LQ %u%%", static_cast<unsigned>(linkStats.uplink_Link_quality));
         writeItem(SurfaceLq, text);
         const unsigned rssi = linkStats.active_antenna ? linkStats.uplink_RSSI_2 : linkStats.uplink_RSSI_1;
-        snprintf(text, sizeof(text), "RSSI -%u dBm", rssi);
+        snprintf(text, sizeof(text), "RSSI -%u", rssi);
         writeItem(SurfaceRssi, text);
 
     }
     else
     {
         writeItem(SurfaceLq, "LQ 0%");
-        writeItem(SurfaceRssi, "RSSI -- dBm");
+        writeItem(SurfaceRssi, "RSSI --");
     }
 
     if (linked && frameAvailable)
@@ -139,8 +139,10 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
             ? CRSF_CHANNEL_VALUE_2000 - CRSF_CHANNEL_VALUE_MID
             : CRSF_CHANNEL_VALUE_MID - CRSF_CHANNEL_VALUE_1000;
         const int magnitude = (abs(travel) * 100 + fullTravel / 2) / fullTravel;
-        const int percent = travel < 0 ? -magnitude : magnitude;
-        snprintf(text, sizeof(text), percent == 0 ? "THR %d%%" : "THR %+d%%", percent);
+        if (magnitude == 0)
+            snprintf(text, sizeof(text), "THR 0%%");
+        else
+            snprintf(text, sizeof(text), "THR %c %d%%", travel < 0 ? 'B' : 'F', magnitude);
         writeItem(SurfaceThrottle, text);
 
         const int steering = constrain(static_cast<int>(channelData[0]), CRSF_CHANNEL_VALUE_1000, CRSF_CHANNEL_VALUE_2000)
@@ -167,11 +169,15 @@ uint32_t SerialDisplayport::sendRCFrame(bool frameAvailable, bool frameMissed, u
         writeItem(SurfaceSteering, "STR --");
     }
 
-    if (millivolts && millivolts < surfaceBatteryWarningMv)
+    if (millivolts)
     {
-        const unsigned centivolts = (millivolts + 5) / 10;
-        snprintf(text, sizeof(text), "LOW BAT %u.%02uV", centivolts / 100, centivolts % 100);
+        const int range = surfaceBatteryFullMv - surfaceBatteryEmptyMv;
+        const int aboveEmpty = constrain(static_cast<int>(millivolts) - surfaceBatteryEmptyMv, 0, range);
+        snprintf(text, sizeof(text), "BAT %d%%", (aboveEmpty * 100 + range / 2) / range);
         writeItem(SurfaceBattery, text);
+
+        if (millivolts < surfaceBatteryWarningMv && (now / 500) % 2 == 0)
+            writeItem(SurfaceBatteryWarning, "LOW BAT");
     }
 
     command = DisplayDraw;

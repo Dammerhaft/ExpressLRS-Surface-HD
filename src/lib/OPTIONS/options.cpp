@@ -44,7 +44,9 @@ firmware_options_t firmwareOptions;
 #if defined(TARGET_RX)
 SurfaceOsdPosition surfaceOsd[SurfaceOsdItemCount];
 uint16_t surfaceBatteryWarningMv;
-static constexpr const char *surfaceOsdKeys[] = {"lq", "rssi", "throttle", "steering", "battery"};
+uint16_t surfaceBatteryEmptyMv;
+uint16_t surfaceBatteryFullMv;
+static constexpr const char *surfaceOsdKeys[] = {"lq", "rssi", "throttle", "steering", "battery", "battery-warning"};
 static constexpr uint8_t surfaceOsdFirstRow = 13;
 #endif
 
@@ -99,6 +101,8 @@ void saveOptions(Stream &stream, bool customised)
         item.add(surfaceOsd[i].y);
     }
     osd["warning-mv"] = surfaceBatteryWarningMv;
+    osd["empty-mv"] = surfaceBatteryEmptyMv;
+    osd["full-mv"] = surfaceBatteryFullMv;
     #endif
     doc["is-airport"] = firmwareOptions.is_airport;
     doc["domain"] = firmwareOptions.domain;
@@ -219,13 +223,18 @@ static void options_LoadFromFlashOrFile(EspFlashStream &strmFlash)
     for (uint8_t i = 0; i < SurfaceOsdItemCount; ++i)
     {
         const JsonArrayConst item = osd[surfaceOsdKeys[i]].as<JsonArrayConst>();
+        const bool warning = i == SurfaceBatteryWarning;
+        const int defaultX = warning ? 22 : 3;
+        const int defaultY = warning ? 14 : surfaceOsdFirstRow + i;
         surfaceOsd[i] = {
             item[0] | true,
-            static_cast<uint8_t>(constrain(item[1] | 2, 0, SURFACE_OSD_COLS - 1)),
-            static_cast<uint8_t>(constrain(item[2] | (surfaceOsdFirstRow + i), 0, SURFACE_OSD_ROWS - 1))
+            static_cast<uint8_t>(constrain(item[1] | defaultX, 0, SURFACE_OSD_COLS - 1)),
+            static_cast<uint8_t>(constrain(item[2] | defaultY, 0, SURFACE_OSD_ROWS - 1))
         };
     }
     surfaceBatteryWarningMv = constrain(osd["warning-mv"] | 7000, 0, 60000);
+    surfaceBatteryEmptyMv = constrain(osd["empty-mv"] | 6600, 1, 59999);
+    surfaceBatteryFullMv = constrain(osd["full-mv"] | 8400, surfaceBatteryEmptyMv + 1, 60000);
     #endif
     firmwareOptions.domain = doc["domain"] | 0;
     firmwareOptions.flash_discriminator = doc["flash-discriminator"] | 0U;

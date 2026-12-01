@@ -5,7 +5,7 @@ import {elrsState, saveOptionsAndConfig} from "../utils/state.js"
 import {postWithFeedback} from "../utils/feedback.js"
 
 const osdItems = [['lq', 'Link quality'], ['rssi', 'RSSI (dBm)'], ['throttle', 'Throttle (CH2)'],
-    ['steering', 'Steering (CH1)'], ['battery', 'Low battery warning']]
+    ['steering', 'Steering (CH1)'], ['battery', 'Battery percentage'], ['battery-warning', 'Low battery warning']]
 
 @customElement('rx-options-panel')
 class RxOptionsPanel extends LitElement {
@@ -35,8 +35,8 @@ class RxOptionsPanel extends LitElement {
                     persist across reboots, but <b>will be reset</b> when the firmware is reflashed.</p>
                 <form id='upload_options' method='POST' action="/options">
                     <h2>Surface DisplayPort OSD</h2>
-                    <p>Coordinates start at zero in the top left of the 50 × 18 canvas. Throttle shows signed
-                        travel from the center of CH2 (+ forward, − reverse).</p>
+                    <p>Coordinates start at zero in the top left of the 50 × 18 canvas. Throttle shows travel from
+                        the center of CH2 (F forward, B reverse).</p>
                     ${osdItems.map(([key, label]) => html`
                         <fieldset>
                             <legend>${label}</legend>
@@ -50,6 +50,18 @@ class RxOptionsPanel extends LitElement {
                                 @change="${e => this.setOsdItem(key, 2, e.target.valueAsNumber)}"></label>
                         </fieldset>
                     `)}
+                    <p>Battery percentage is estimated from pack voltage. The default range is for 2S LiPo.</p>
+                    <label>Empty pack (mV)
+                        <input type="number" min="1" max="${this.osd['full-mv'] - 1}" required
+                            .value="${this.osd['empty-mv']}"
+                            @change="${e => this.osd = {...this.osd, 'empty-mv': e.target.valueAsNumber}}">
+                    </label>
+                    <label>Full pack (mV)
+                        <input type="number" min="${this.osd['empty-mv'] + 1}" max="60000" required
+                            .value="${this.osd['full-mv']}"
+                            @change="${e => this.osd = {...this.osd, 'full-mv': e.target.valueAsNumber}}">
+                    </label>
+                    <br>
                     <label>Low battery threshold (mV, 0 disables)
                         <input type="number" min="0" max="60000" required .value="${this.osd['warning-mv']}"
                             @change="${e => this.osd = {...this.osd, 'warning-mv': e.target.valueAsNumber}}">

@@ -58,7 +58,7 @@ extern bool options_init();
 
 #if defined(TARGET_RX)
 enum SurfaceOsdItem : uint8_t {
-    SurfaceLq, SurfaceRssi, SurfaceThrottle, SurfaceSteering, SurfaceBattery, SurfaceOsdItemCount
+    SurfaceLq, SurfaceRssi, SurfaceThrottle, SurfaceSteering, SurfaceBattery, SurfaceBatteryWarning, SurfaceOsdItemCount
 };
 constexpr uint8_t SURFACE_OSD_COLS = 50;
 constexpr uint8_t SURFACE_OSD_ROWS = 18;
@@ -69,6 +69,8 @@ struct SurfaceOsdPosition {
 };
 extern SurfaceOsdPosition surfaceOsd[SurfaceOsdItemCount];
 extern uint16_t surfaceBatteryWarningMv;
+extern uint16_t surfaceBatteryEmptyMv;
+extern uint16_t surfaceBatteryFullMv;
 #endif
 
 #if !defined(UNIT_TEST)
