@@ -1,66 +1,65 @@
-![Banner](https://github.com/ExpressLRS/ExpressLRS-Hardware/blob/master/img/banner.png?raw=true)
+# ExpressLRS Surface HD
 
-<center>
+[![Surface HD build](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml/badge.svg?branch=surface-hd)](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd)
 
-[![Release](https://img.shields.io/github/v/release/ExpressLRS/ExpressLRS?style=flat-square)](https://github.com/ExpressLRS/ExpressLRS/releases)
-[![Build Status](https://img.shields.io/github/actions/workflow/status/ExpressLRS/ExpressLRS/build.yml?logo=github&style=flat-square)](https://github.com/ExpressLRS/ExpressLRS/actions)
-[![License](https://img.shields.io/github/license/ExpressLRS/ExpressLRS?style=flat-square)](https://github.com/ExpressLRS/ExpressLRS/blob/master/LICENSE)
-[![Stars](https://img.shields.io/github/stars/ExpressLRS/ExpressLRS?style=flat-square)](https://github.com/ExpressLRS/ExpressLRS/stargazers)
-[![Chat](https://img.shields.io/discord/596350022191415318?color=%235865F2&logo=discord&logoColor=%23FFFFFF&style=flat-square)](https://discord.gg/expresslrs)
+Surface HD is a receiver firmware fork of ExpressLRS 4.1.0 for surface RC vehicles. It lets a PWM receiver drive a DJI Air Unit with MSP DisplayPort and send calibrated battery voltage to the native DJI display. A setup with the BETAFPV 5CH PWM receiver and a DJI O4 Air Unit has been bench-tested.
 
-</center>
+## Hardware and features
 
-**ExpressLRS** is developed and maintained by **ExpressLRS LLC** and its passionate open source community, working together to advance reliable, high-performance radio control technology.
+- **Receiver:** BETAFPV PWM 2.4GHz RX, five-channel ESP8285 version (`betafpv.rx_2400.pwmp`).
+- **Video:** DJI O4 Air Unit tested. Other air units, goggles and receiver models may behave differently.
+- **OSD:** link quality, RSSI in dBm, forward/reverse throttle percentage on CH2, and one to three steering arrows on CH1. Neutral throttle reads `0%`. The center mark shows when steering is within its deadband.
+- **Battery:** calibrated pack voltage goes to the native DJI display and standard ELRS telemetry. The custom OSD shows an estimated charge percentage and a separate blinking `LOW BAT` warning.
+- **Link warning:** blinking `LOW RSSI` while connected. Thresholds, visibility and positions are adjustable in the receiver WebUI.
 
-## Support ExpressLRS
-You can support ExpressLRS by contributing code, testing new features, sharing your ideas, or helping others get started. We are exceptionally grateful for those who donate their time to our passion.
+## Install over Wi-Fi
 
-If you don't have time to lend a hand in that way but still want to have an impact, consider donating. Donations are used for infrastructure costs and to buy test equipment needed to further the project and make it securely accessible. ExpressLRS accepts donations through Open Collective, which provides recognition of donors and transparency on how that support is utilized.
+1. Save your receiver settings, especially binding, PWM assignments, failsafe and voltage calibration. Runtime overrides may reset during an update.
+2. Open [GitHub Actions](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd) and select a successful run on `surface-hd`. Download the `BETAFPV-5CH-PWM-ESP8285-WiFi-OTA` artifact that matches your transmitter's regulatory domain. Use `ISM_2400` for ISM and `EU_CE_2400` for EU CE/LBT. The `baseline-*` archives are general-purpose build outputs. [Bench-tested build](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/runs/46755296695)
+3. Extract the ZIP. It contains `firmware.bin.gz` and `SHA256SUMS`. Keep the `.gz` file compressed.
+4. Open the receiver WebUI. In access-point mode, join **ExpressLRS RX** (default password `expresslrs`) and open `http://10.0.0.1`. In **Update**, upload `firmware.bin.gz` and wait for the receiver to reboot. If the updater reports a target mismatch, check the receiver model and the archive before continuing.
+5. Reopen the WebUI and confirm that **Options → Surface DisplayPort OSD** is present. Reload the page after updating.
 
-[![Open Collective backers](https://img.shields.io/opencollective/backers/expresslrs?label=Open%20Collective%20backers&style=flat-square)](https://opencollective.com/expresslrs)
+## Connect and configure DJI
 
-We appreciate all forms of contribution and hope you will join us on Discord!
+1. In **Connections**, assign the receiver's UART-capable outputs to **Serial TX** and **Serial RX**. Each reassigned output is then used for UART, so map the steering servo and ESC to the remaining PWM outputs as needed. OSD steering and throttle refer to the radio's input channels CH1 and CH2, regardless of the physical outputs you choose.
+2. With power off, connect receiver **TX → Air Unit RX**, receiver **RX ← Air Unit TX**, and **GND ↔ GND**. The O4 uses 3.3 V UART signaling. Power the Air Unit separately according to the voltage limits for your exact model. [DJI O4 Air Unit manual](https://dl.djicdn.com/downloads/DJI_O4_Air_Unit_Series/UM/DJI_O4_Air_Unit_Series_User_Manual_v1.0_en.pdf)
+3. In **Serial**, set **Serial 1 Protocol → DisplayPort**, save and reboot. Surface HD uses 115200 baud for DisplayPort.
+4. In **Voltage Calibration**, check the receiver's VBAT reading against a multimeter. On the transmitter, `RxBt` should report the pack voltage. Then check the native battery indicator in the goggles.
 
-## Website
-For general information on the project please refer to our guides on the [website](https://www.expresslrs.org/), and our [FAQ](https://www.expresslrs.org/faq/)
+## Configure the OSD
 
-## About
+Open **Options → Surface DisplayPort OSD**. Each item has a visibility toggle and a column and row. Coordinates start at zero in the top left. The default driving readouts are grouped in the lower left, with the two warnings nearer the center.
 
-ExpressLRS is an open source Radio Link for Radio Control applications. Designed to be the best FPV Racing link, it is based on the fantastic Semtech **SX127x**/**SX1280** LoRa hardware combined with an Espressif or STM32 Processor. Using LoRa modulation as well as reduced packet size it achieves best in class range and latency. It achieves this using a highly optimized over-the-air packet structure, giving simultaneous range and latency advantages. It supports both 900 MHz and 2.4 GHz links, each with their own benefits. 900 MHz supports a maximum of 200 Hz packet rate, with higher penetration. 2.4 GHz supports a blistering fast 1000 Hz on [EdgeTX](http://edgetx.org/). With hundreds of different hardware targets from a wide range of hardware manufacturers, the choice of hardware is constantly growing, with different hardware suited to different requirements.
+| Setting | Default | What it controls |
+| --- | --- | --- |
+| Empty pack | 6600 mV | 0% on the OSD battery estimate |
+| Full pack | 8400 mV | 100% on the OSD battery estimate |
+| Low battery threshold | 7000 mV | Blinking `LOW BAT` below this voltage. Set to 0 to disable. |
+| Low RSSI threshold | −95 dBm | Blinking `LOW RSSI` below this signal level while connected. Set to 0 to disable. |
 
-## Configurator
-To configure your ExpressLRS hardware, the ExpressLRS Configurator can be used, which is found here:
+The battery percentage is a linear estimate from pack voltage. The defaults are for a 2S LiPo. Set the endpoints and warning threshold for your pack and account for voltage sag under load. The RSSI warning is advisory. Set its threshold for the RF mode and operating conditions you use.
 
-https://github.com/ExpressLRS/ExpressLRS-Configurator/releases/
+## Build from source
 
-## Community
-We have both a [Discord Server](https://discord.gg/expresslrs) and [Facebook Group](https://www.facebook.com/groups/636441730280366), which have great support for new users and constant ongoing development discussion
+Use Node.js 22.12+ and PlatformIO. From the repository root, regenerate the ESP8285 WebUI and build the receiver:
 
-## Features
+```sh
+cd src/html
+npm ci
+npm run build:sx128x-rx-8285
+cd ..
+PLATFORMIO_BUILD_FLAGS=-DRegulatory_Domain_ISM_2400 pio run -e Unified_ESP8285_2400_RX_via_UART
+```
 
-ExpressLRS has the following features:
+For EU CE/LBT builds, use `-DRegulatory_Domain_EU_CE_2400`. The command produces a unified receiver binary. The [Surface HD workflow](.github/workflows/surface-baseline.yml) embeds the BETAFPV board profile, verifies the embedded WebUI and packages the board-specific Wi-Fi OTA for both domains.
 
-- Up to 1000 Hz Packet Rate
-- Telemetry (Betaflight Lua Compatibility)
-- Wifi Updates
-- Bluetooth or WiFi Sim Joystick
-- Oled & TFT Displays
-- 2.4 GHz, 900 MHz, and Dual-Band RC Link
-- SMD Antenna - allows for easier installation into micros
-- Supported receiver protocols: CRSF, SBUS, SUMD, HoTT Telemetry, MAVLink, and PWM
-- VTX and VRX Frequency adjustments from the Lua, including SmartAudio and Tramp support
-- Bind Phrases - no need for button binding
+## Disclaimer
 
-with many more features on the way!
+Surface HD is an independent community fork. It is not an official product of ExpressLRS LLC, DJI or BETAFPV. The firmware is provided as is, without warranty. You are responsible for choosing the correct firmware and regulatory domain, wiring the hardware, and verifying that the vehicle is safe to operate.
 
-## Supported Hardware
+Before driving, bench-test with the wheels off the ground or the motor disconnected. Verify neutral, steering and throttle direction, and confirm that the PWM outputs enter the configured failsafe when the RF link is lost. Check recovery when the link returns. Treat OSD and battery alerts as aids. Follow the battery manufacturer's limits and use a suitable cutoff.
 
-ExpressLRS currently supports hardware from a wide range of manufacturers. In principle, the targets listed in the [ExpressLRS Configurator](https://github.com/ExpressLRS/ExpressLRS-Configurator/releases/) are tested and supported hardware.
+## License and credits
 
-See [Hardware Selection](https://www.expresslrs.org/hardware/hardware-selection/) for guidance. We do not manufacture any of our hardware, so we can only provide limited support for faulty hardware.
-
-## Developers
-
-If you are a developer and would like to contribute to the project, feel free to join the [discord](https://discord.gg/expresslrs) and chat about bugs and issues. You can also look for issues at the [GitHub Issue Tracker](https://github.com/ExpressLRS/ExpressLRS/issues). The best thing to do is to submit a Pull Request to the GitHub Repository.
-
-![](https://github.com/ExpressLRS/ExpressLRS-Hardware/blob/master/img/community.png?raw=true)
+Licensed under the [GNU General Public License v3](LICENSE). Surface HD builds on the [ExpressLRS project](https://github.com/ExpressLRS/ExpressLRS) and its existing SerialDisplayport implementation. See the [driver source](src/src/rx-serial/SerialDisplayport.cpp) for its original credits.
