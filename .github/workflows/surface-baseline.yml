@@ -44,3 +44,58 @@ jobs:
             src/.pio/build/Unified_ESP8285_2400_RX_via_UART/*.gz
             src/.pio/build/Unified_ESP8285_2400_RX_via_UART/*.elrs
             src/.pio/build/Unified_ESP8285_2400_RX_via_UART/*.elf
+      - name: Package and verify BETAFPV 5CH PWM WiFi OTA
+        working-directory: src
+        run: |
+          git -C hardware rev-parse HEAD
+          mkdir -p surface-ota
+          PYTHONPATH=python python - <<'PY'
+          import gzip
+          import hashlib
+          import json
+          from pathlib import Path
+          import shutil
+
+          from UnifiedConfiguration import appendToFirmware, findFirmwareEnd
+
+          source = Path(".pio/build/Unified_ESP8285_2400_RX_via_UART/firmware.bin")
+          with source.open("rb") as image:
+              trailer = findFirmwareEnd(image)
+              image.seek(trailer + 128 + 16)
+              options = image.read(512).split(b"\0", 1)[0].decode()
+              assert isinstance(json.loads(options), dict)
+
+          profile = json.loads(Path("hardware/targets.json").read_text())["betafpv"]["rx_2400"]["pwmp"]
+          assert profile["platform"] == "esp8285"
+          assert profile["firmware"] == "Unified_ESP8285_2400_RX"
+          assert "wifi" in profile["upload_methods"]
+          layout = Path("hardware/RX") / profile["layout_file"]
+          binary = Path("surface-ota/firmware.bin")
+          shutil.copyfile(source, binary)
+          with binary.open("r+b") as image:
+              image.truncate(trailer)
+              appendToFirmware(image, profile["product_name"], profile["lua_name"], options, profile, layout, None)
+
+          data = binary.read_bytes()
+          config_start = trailer + 128 + 16
+          hardware_start = config_start + 512
+          assert data[trailer:trailer + 128].split(b"\0", 1)[0].decode() == profile["product_name"]
+          assert data[config_start:hardware_start].split(b"\0", 1)[0].decode() == options
+          hardware = json.loads(data[hardware_start:hardware_start + 2048].split(b"\0", 1)[0])
+          assert hardware["pwm_outputs"] == [0, 1, 3, 9, 10]
+          assert hardware["vbat"] == 17 and hardware["vbat_scale"] > 0
+          assert data[hardware_start + 2048:] == b"\xbe\xef\xca\xfeDIY_2400_RX_PWMP\0"
+          compressed = gzip.compress(data, mtime=0)
+          assert gzip.decompress(compressed) == data
+          binary.unlink()
+          ota = binary.with_suffix(".bin.gz")
+          ota.write_bytes(compressed)
+          ota.with_name("SHA256SUMS").write_text(f"{hashlib.sha256(compressed).hexdigest()}  {ota.name}\n")
+          print(f"Verified {profile['product_name']} WiFi OTA ({len(compressed)} bytes)")
+          PY
+      - name: Upload BETAFPV WiFi OTA
+        uses: actions/upload-artifact@v7
+        with:
+          name: BETAFPV-5CH-PWM-ESP8285-WiFi-OTA-${{ matrix.domain }}
+          path: src/surface-ota/
+          if-no-files-found: error
