@@ -110,12 +110,6 @@ static void updateSurfaceDrive(uint32_t now)
     driveLastUpdate = now;
 }
 
-static bool isSurfaceDriveOutput(const rx_config_pwm_t *channel)
-{
-    return surfaceDrive.auxChannel != 0 && channel->val.inputChannel == THROTTLE_INPUT
-        && servoOutputModeToFrequency(static_cast<eServoOutputMode>(channel->val.mode)) > 0
-        && channel->val.mode != som10KHzDuty;
-}
 // Absolute max failsafe time if no update is received, regardless of LQ
 static constexpr uint32_t FAILSAFE_ABS_TIMEOUT_MS = 1000U;
 static constexpr uint32_t DISCONNECTED_UPDATE_MS = 10;
@@ -148,6 +142,13 @@ uint16_t servoOutputModeToFrequency(eServoOutputMode mode)
     default:
         return 0;
     }
+}
+
+static bool isSurfaceDriveOutput(const rx_config_pwm_t *channel)
+{
+    return surfaceDrive.auxChannel != 0 && channel->val.inputChannel == THROTTLE_INPUT
+        && servoOutputModeToFrequency(static_cast<eServoOutputMode>(channel->val.mode)) > 0
+        && channel->val.mode != som10KHzDuty;
 }
 
 static void servoWriteDshot(eServoOutputMode chMode, uint8_t ch, uint16_t us)
