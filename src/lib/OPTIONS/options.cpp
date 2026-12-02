@@ -47,6 +47,7 @@ uint16_t surfaceBatteryWarningMv;
 uint16_t surfaceBatteryEmptyMv;
 uint16_t surfaceBatteryFullMv;
 int8_t surfaceRssiWarningDbm;
+SurfaceDriveOptions surfaceDrive;
 static constexpr const char *surfaceOsdKeys[] = {"lq", "rssi", "throttle", "steering", "battery", "battery-warning", "rssi-warning"};
 static constexpr uint8_t surfaceOsdFirstRow = 14;
 #endif
@@ -105,6 +106,11 @@ void saveOptions(Stream &stream, bool customised)
     osd["empty-mv"] = surfaceBatteryEmptyMv;
     osd["full-mv"] = surfaceBatteryFullMv;
     osd["rssi-warning-dbm"] = surfaceRssiWarningDbm;
+    JsonObject drive = doc["surface-drive"].to<JsonObject>();
+    drive["aux-channel"] = surfaceDrive.auxChannel;
+    drive["precision-percent"] = surfaceDrive.precisionPercent;
+    drive["forward-start-percent"] = surfaceDrive.forwardStartPercent;
+    drive["acceleration-ms"] = surfaceDrive.accelerationMs;
     #endif
     doc["is-airport"] = firmwareOptions.is_airport;
     doc["domain"] = firmwareOptions.domain;
@@ -238,6 +244,12 @@ static void options_LoadFromFlashOrFile(EspFlashStream &strmFlash)
     surfaceBatteryEmptyMv = constrain(osd["empty-mv"] | 6600, 1, 59999);
     surfaceBatteryFullMv = constrain(osd["full-mv"] | 8400, surfaceBatteryEmptyMv + 1, 60000);
     surfaceRssiWarningDbm = constrain(osd["rssi-warning-dbm"] | -95, -127, 0);
+    const JsonObjectConst drive = doc["surface-drive"].as<JsonObjectConst>();
+    const int aux = drive["aux-channel"] | 0;
+    surfaceDrive.auxChannel = aux >= 5 && aux <= 16 ? aux : 0;
+    surfaceDrive.precisionPercent = constrain(drive["precision-percent"] | 30, 1, 100);
+    surfaceDrive.forwardStartPercent = constrain(drive["forward-start-percent"] | 0, 0, 40);
+    surfaceDrive.accelerationMs = constrain(drive["acceleration-ms"] | 0, 0, 5000);
     #endif
     firmwareOptions.domain = doc["domain"] | 0;
     firmwareOptions.flash_discriminator = doc["flash-discriminator"] | 0U;

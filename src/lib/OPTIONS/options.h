@@ -72,6 +72,14 @@ extern uint16_t surfaceBatteryWarningMv;
 extern uint16_t surfaceBatteryEmptyMv;
 extern uint16_t surfaceBatteryFullMv;
 extern int8_t surfaceRssiWarningDbm;
+
+struct SurfaceDriveOptions {
+    uint8_t auxChannel; // 1-based, zero disables throttle processing
+    uint8_t precisionPercent;
+    uint8_t forwardStartPercent;
+    uint16_t accelerationMs;
+};
+extern SurfaceDriveOptions surfaceDrive;
 #endif
 
 #if !defined(UNIT_TEST)

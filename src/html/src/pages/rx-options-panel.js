@@ -16,6 +16,7 @@ class RxOptionsPanel extends LitElement {
     @state() accessor modelId
     @state() accessor forceTlmOff
     @state() accessor osd
+    @state() accessor drive
 
     createRenderRoot() {
         this.domain = elrsState.options.domain
@@ -24,6 +25,7 @@ class RxOptionsPanel extends LitElement {
         this.modelId = elrsState.config.modelid===undefined ? 0 : elrsState.config.modelid
         this.forceTlmOff = elrsState.config['force-tlm']
         this.osd = {...elrsState.options['surface-osd']}
+        this.drive = {...elrsState.options['surface-drive']}
         this.save = this.save.bind(this)
         return this
     }
@@ -35,6 +37,29 @@ class RxOptionsPanel extends LitElement {
                 <p><b>Override</b> options provided when the firmware was flashed. These changes will
                     persist across reboots, but <b>will be reset</b> when the firmware is reflashed.</p>
                 <form id='upload_options' method='POST' action="/options">
+                    <h2>Surface Drive</h2>
+                    <p>Use a three-position AUX switch for disarm, precision and full drive. The throttle
+                        processing applies to servo PWM outputs mapped to CH2. Confirm the ESC uses
+                        1500 µs neutral, 1000–2000 µs endpoints and a neutral or no-pulse failsafe.</p>
+                    <label>Mode switch channel (0 disables)
+                        <select
+                            @change="${e => this.drive = {...this.drive, 'aux-channel': Number(e.target.value)}}">
+                            <option value="0" ?selected="${this.drive['aux-channel'] === 0}">Off</option>
+                            ${Array.from({length: 12}, (_, i) => i + 5).map(ch => html`
+                                <option value="${ch}" ?selected="${this.drive['aux-channel'] === ch}">CH${ch}</option>
+                            `)}
+                        </select>
+                    </label>
+                    ${[
+                        ['precision-percent', 'Precision limit (%)', 1, 100],
+                        ['forward-start-percent', 'Forward starting output (%)', 0, 40],
+                        ['acceleration-ms', 'Forward acceleration time (ms)', 0, 5000]
+                    ].map(([key, label, min, max]) => html`
+                        <label>${label}
+                            <input type="number" min="${min}" max="${max}" required .value="${this.drive[key]}"
+                                @change="${e => this.drive = {...this.drive, [key]: e.target.valueAsNumber}}">
+                        </label>
+                    `)}
                     <h2>Surface DisplayPort OSD</h2>
                     <p>Coordinates start at zero in the top left of the 50 × 20 positioning grid. Throttle shows travel from
                         the center of CH2 (F forward, B reverse).</p>
@@ -160,6 +185,7 @@ class RxOptionsPanel extends LitElement {
                 // /FEATURE: HAS_SUBGHZ
                 'lock-on-first-connection': this.lockOnFirst,
                 'surface-osd': this.osd,
+                'surface-drive': this.drive,
             },
             config: {
                 'modelid': this.enableModelMatch ? this.modelId : 255,
@@ -182,6 +208,7 @@ class RxOptionsPanel extends LitElement {
         changed |= !this.enableModelMatch && this.modelId !== 255
         changed |= this.forceTlmOff !== elrsState.config['force-tlm']
         changed |= JSON.stringify(this.osd) !== JSON.stringify(elrsState.options['surface-osd'])
+        changed |= JSON.stringify(this.drive) !== JSON.stringify(elrsState.options['surface-drive'])
         return !!changed
     }
 }

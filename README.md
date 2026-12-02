@@ -40,6 +40,21 @@ Open **Options → Surface DisplayPort OSD**. Each item has a visibility toggle 
 
 The battery percentage is a linear estimate from pack voltage. The defaults are for a 2S LiPo. Set the endpoints and warning threshold for your pack and account for voltage sag under load. The RSSI warning is advisory. Set its threshold for the RF mode and operating conditions you use.
 
+## Three-position drive switch
+
+In EdgeTX, assign an unused AUX channel from CH5 to CH16 to the three-position switch. Confirm the channel monitor shows a low, center and high value and the selected ELRS mode transmits all three positions. In **Options → Surface Drive**, select that channel. The feature is off by default and applies to servo PWM outputs mapped to CH2.
+
+| Switch position | Receiver behavior |
+| --- | --- |
+| Low | Disarm. The ESC output holds 1500 µs neutral. |
+| Middle | Precision. Throttle travel is limited to the configured percentage in both directions. The default is 30%. |
+| High | Full. Throttle can use the full 1000–2000 µs range. |
+
+To arm, hold the switch low with CH2 at neutral for at least half a second, then move the switch to the middle or high position while keeping CH2 at neutral. Repeat this after receiver failsafe. Configure the ESC output's stock ELRS failsafe to neutral or no pulses. The Surface Drive profile uses a ±15 µs neutral window and follows the PWM output's inversion setting. The DisplayPort throttle value shows the CH2 stick request.
+
+- **Forward starting output** skips the initial ESC dead travel. Start at zero and increase in small steps with the wheels clear of the ground. The first forward command can jump to the configured starting output, limited by the active drive mode.
+- **Forward acceleration time** sets the forward ramp rate from neutral to full scale in milliseconds. Zero disables the ramp. Reducing throttle or selecting neutral takes effect immediately. Reverse/brake commands continue to follow the stick within the selected limit, so the ESC handles its own brake and reverse sequence.
+
 ## Build from source
 
 Use Node.js 22.12+ and PlatformIO. From the repository root, regenerate the ESP8285 WebUI and build the receiver:

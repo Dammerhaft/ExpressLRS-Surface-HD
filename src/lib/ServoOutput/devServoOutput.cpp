@@ -6,6 +6,7 @@
 #include "config.h"
 #include "crsf_protocol.h"
 #include "logging.h"
+#include "options.h"
 #include "rxtx_intf.h"
 
 #if defined(PLATFORM_ESP32)
@@ -25,6 +26,96 @@ const uint8_t RMT_MAX_CHANNELS = 8;
 // true when the RX has a new channels packet
 static volatile bool newChannelsAvailable;
 static uint32_t lastUpdate;
+
+static constexpr uint8_t THROTTLE_INPUT = 1; // CH2
+static constexpr int THROTTLE_NEUTRAL_WINDOW_US = 15;
+
+enum class SurfaceDriveMode : uint8_t { Disarmed, Precision, Full };
+static SurfaceDriveMode driveMode = SurfaceDriveMode::Disarmed;
+static bool driveArmingReady;
+static uint32_t driveDisarmSince;
+static bool driveDisarmHeld;
+static uint32_t driveLastUpdate;
+static int driveOutputUs;
+
+static void resetSurfaceDrive()
+{
+    driveMode = SurfaceDriveMode::Disarmed;
+    driveArmingReady = false;
+    driveDisarmHeld = false;
+    driveLastUpdate = 0;
+    driveOutputUs = 0;
+}
+
+static void updateSurfaceDrive(uint32_t now)
+{
+    const uint32_t aux = ChannelData[surfaceDrive.auxChannel - 1];
+    const uint32_t throttle = ChannelData[THROTTLE_INPUT];
+    if (aux == CRSF_CHANNEL_VALUE_UNSET || throttle == CRSF_CHANNEL_VALUE_UNSET)
+    {
+        resetSurfaceDrive();
+        return;
+    }
+
+    const int travel = constrain(static_cast<int>(CRSF_to_US(throttle)) - US_CHANNEL_VALUE_CENTER, -500, 500);
+    const bool neutral = abs(travel) <= THROTTLE_NEUTRAL_WINDOW_US;
+    constexpr int lowBoundary = CRSF_CHANNEL_VALUE_MID - (CRSF_CHANNEL_VALUE_MID - CRSF_CHANNEL_VALUE_1000) / 3;
+    constexpr int highBoundary = CRSF_CHANNEL_VALUE_MID + (CRSF_CHANNEL_VALUE_2000 - CRSF_CHANNEL_VALUE_MID) / 3;
+    if (aux < lowBoundary)
+    {
+        driveMode = SurfaceDriveMode::Disarmed;
+        driveOutputUs = 0;
+        driveLastUpdate = now;
+        if (!driveDisarmHeld || !neutral)
+            driveDisarmSince = now;
+        driveDisarmHeld = neutral;
+        driveArmingReady = neutral && now - driveDisarmSince >= 500;
+        return;
+    }
+
+    if (driveMode == SurfaceDriveMode::Disarmed)
+    {
+        if (!driveArmingReady || !neutral)
+        {
+            resetSurfaceDrive();
+            return;
+        }
+        driveLastUpdate = now;
+    }
+
+    driveDisarmHeld = false;
+    driveMode = aux > highBoundary ? SurfaceDriveMode::Full : SurfaceDriveMode::Precision;
+    const int limit = driveMode == SurfaceDriveMode::Full ? 500 : 5 * surfaceDrive.precisionPercent;
+    int desired = neutral ? 0 : travel * limit / 500;
+    if (desired > 0 && surfaceDrive.forwardStartPercent != 0)
+    {
+        const int start = min(limit, 5 * surfaceDrive.forwardStartPercent);
+        desired = start + (travel - THROTTLE_NEUTRAL_WINDOW_US) * (limit - start)
+            / (500 - THROTTLE_NEUTRAL_WINDOW_US);
+    }
+
+    // A single forward acceleration ramp. Neutral and reverse/brake commands
+    // follow the stick immediately so the ESC keeps its own brake sequence.
+    if (desired > 0 && desired > driveOutputUs && surfaceDrive.accelerationMs != 0)
+    {
+        const int start = min(desired, 5 * surfaceDrive.forwardStartPercent);
+        const int previous = max(start, driveOutputUs);
+        const uint32_t elapsed = min(now - driveLastUpdate, static_cast<uint32_t>(surfaceDrive.accelerationMs));
+        const int step = elapsed * 500 / surfaceDrive.accelerationMs;
+        if (step == 0 && previous == driveOutputUs && previous < desired)
+            return;
+        desired = min(desired, previous + step);
+    }
+    driveOutputUs = desired;
+    driveLastUpdate = now;
+}
+
+static bool isSurfaceDriveOutput(const rx_config_pwm_t *channel)
+{
+    return surfaceDrive.auxChannel != 0 && channel->val.inputChannel == THROTTLE_INPUT
+        && servoOutputModeToFrequency(static_cast<eServoOutputMode>(channel->val.mode)) > 0
+        && channel->val.mode != som10KHzDuty;
+}
 // Absolute max failsafe time if no update is received, regardless of LQ
 static constexpr uint32_t FAILSAFE_ABS_TIMEOUT_MS = 1000U;
 static constexpr uint32_t DISCONNECTED_UPDATE_MS = 10;
@@ -151,6 +242,7 @@ static void servosFailsafe()
 
 static void servosEnterFailsafe()
 {
+    resetSurfaceDrive();
     newChannelsAvailable = false;
     lastUpdate = 0;
 
@@ -161,7 +253,7 @@ static void servosEnterFailsafe()
     }
 }
 
-static void servoCalcAllChannels(servoWrite_fn write)
+static void servoCalcAllChannels(servoWrite_fn write, bool applySurfaceDrive = false)
 {
     for (int ch = 0 ; ch < GPIO_PIN_PWM_OUTPUTS_COUNT ; ++ch)
     {
@@ -169,13 +261,18 @@ static void servoCalcAllChannels(servoWrite_fn write)
         const unsigned crsfVal = ChannelData[chConfig->val.inputChannel];
         // crsfVal might be unset if this is a switch channel, and it has not been
         // received yet. Delay initializing the servo until the channel is valid
-        if (crsfVal == CRSF_CHANNEL_VALUE_UNSET)
+        const bool driveOutput = applySurfaceDrive && isSurfaceDriveOutput(chConfig);
+        if (crsfVal == CRSF_CHANNEL_VALUE_UNSET && !driveOutput)
         {
             continue;
         }
 
         uint16_t us;
-        if (chConfig->val.stretched)
+        if (driveOutput)
+        {
+            us = US_CHANNEL_VALUE_CENTER + driveOutputUs;
+        }
+        else if (chConfig->val.stretched)
         {
             if (OtaIsFullRes)
                 us = fmap(crsfVal, CRSF_CHANNEL_VALUE_EXT_MIN, CRSF_CHANNEL_VALUE_EXT_MAX, US_CHANNEL_VALUE_MIN, US_CHANNEL_VALUE_MAX);
@@ -223,7 +320,9 @@ static void servosUpdate(unsigned long now)
     {
         newChannelsAvailable = false;
         lastUpdate = now;
-        servoCalcAllChannels(&servoWrite);
+        if (surfaceDrive.auxChannel != 0)
+            updateSurfaceDrive(now);
+        servoCalcAllChannels(&servoWrite, true);
     }     /* if newChannelsAvailable */
 
     // LQ goes to 0 (100 packets missed in a row)
@@ -231,8 +330,7 @@ static void servosUpdate(unsigned long now)
     // go to failsafe
     else if (lastUpdate && ((getLq() == 0) || (now - lastUpdate > FAILSAFE_ABS_TIMEOUT_MS)))
     {
-        servosFailsafe();
-        lastUpdate = 0;
+        servosEnterFailsafe();
     }
 }
 
