@@ -1,0 +1,30 @@
+name: Bug report
+description: Report a problem with Surface HD firmware or its WebUI
+body:
+  - type: input
+    id: build
+    attributes:
+      label: Surface HD commit and regulatory domain
+      placeholder: "aa32261, ISM_2400"
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware and firmware
+      description: Include receiver, transmitter and relevant DJI or ESC models and firmware versions.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: How to reproduce
+      description: Include relevant WebUI settings and the sequence that triggers the issue.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and observed behavior
+    validations:
+      required: true

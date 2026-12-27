@@ -8,7 +8,7 @@ Surface HD is an ExpressLRS 4.1.0 receiver firmware fork for FPV cars, crawlers 
 
 **Bench-tested hardware** · BETAFPV 5CH PWM 2.4 GHz receiver (ESP8285) + DJI O4 Air Unit
 
-[Download Wi-Fi OTA](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd) · [Install](#install-over-wi-fi) · [Wire DJI](#connect-and-configure-dji) · [Set up drive modes](#three-position-drive-switch)
+[Download Wi-Fi OTA](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd) · [Changelog](CHANGELOG.md) · [Install](#install-over-wi-fi) · [Wire DJI](#connect-and-configure-dji) · [Set up drive modes](#three-position-drive-switch)
 
 | Feature | What you get |
 | --- | --- |
@@ -16,6 +16,10 @@ Surface HD is an ExpressLRS 4.1.0 receiver firmware fork for FPV cars, crawlers 
 | Custom OSD | Link quality, RSSI, steering, throttle and estimated battery charge |
 | In-goggle warnings | Configurable blinking low-battery and low-RSSI alerts |
 | Surface Drive | Three-position disarm, precision and full throttle, plus optional forward dead-zone compensation and acceleration ramp |
+
+## Updates and versions
+
+Every successful Surface HD workflow run identifies the firmware by its Git commit. Use that short commit ID and the build domain when comparing builds or reporting problems. The changelog links firmware milestones to their source and build runs. [Changelog](CHANGELOG.md) · [Build history](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd)
 
 ## Hardware and features
 
@@ -67,6 +71,19 @@ To arm, hold the switch low with CH2 at neutral for at least half a second, then
 
 - **Forward starting output** skips the initial ESC dead travel. Start at zero and increase in small steps with the wheels clear of the ground. The first forward command can jump to the configured starting output, limited by the active drive mode.
 - **Forward acceleration time** sets the forward ramp rate from neutral to full scale in milliseconds. Zero disables the ramp. Reducing throttle or selecting neutral takes effect immediately. Reverse/brake commands continue to follow the stick within the selected limit, so the ESC handles its own brake and reverse sequence.
+
+## Troubleshooting and known limitations
+
+| Symptom | What to check |
+| --- | --- |
+| Surface settings are missing from the WebUI | Confirm the installed artifact is a Surface HD Wi-Fi OTA for the BETAFPV 5CH ESP8285 receiver, then reload the WebUI. |
+| OSD is missing from the goggles | Check crossed UART TX/RX, shared ground, and the DisplayPort protocol setting. |
+| DJI shows 0 V or an unexpected voltage | Compare the transmitter’s `RxBt` reading against a multimeter and check receiver voltage calibration. If `RxBt` is correct, record the Air Unit and goggles firmware versions. |
+| The drive switch stays disarmed | Check the AUX channel’s three positions in the transmitter monitor. Hold the switch low and CH2 neutral for at least half a second before arming. |
+
+The tested combination is BETAFPV 5CH PWM ESP8285 and DJI O4. OSD rendering may vary with the goggles or video system. The battery percentage is a voltage-based estimate. ESC braking and reverse behavior depend on the ESC configuration.
+
+To report a problem, include the build commit and domain, receiver model, DJI hardware and firmware where relevant, steps to reproduce, and what you expected to happen. For Surface Drive, include the ESC model, AUX channel, and the switch and throttle positions that reproduce the behavior.
 
 ## Build from source
 
