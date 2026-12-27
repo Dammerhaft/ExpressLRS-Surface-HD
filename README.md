@@ -17,6 +17,14 @@ Surface HD is an ExpressLRS 4.1.0 receiver firmware fork for FPV cars, crawlers 
 | In-goggle warnings | Configurable blinking low-battery and low-RSSI alerts |
 | Surface Drive | Three-position disarm, precision and full throttle, plus optional forward dead-zone compensation and acceleration ramp |
 
+## Why Surface HD?
+
+On an FPV car or crawler, the receiver already has the inputs that matter to the driver. Surface HD brings battery voltage, link quality, steering and throttle into the goggles while the same receiver drives the steering servo and ESC over PWM. It is designed for builds where an extra flight controller would add wiring and take up space.
+
+- **Crawling and tight maneuvers** benefit from a lower throttle limit and an adjustable forward acceleration ramp.
+- **Trail driving** benefits from battery and link warnings that stay visible in the goggles while you drive.
+- **Bench setup** is easier when you can see what the receiver reads from the steering and throttle channels while checking the model.
+
 ## Updates and versions
 
 Every successful Surface HD workflow run identifies the firmware by its Git commit. Use that short commit ID and the build domain when comparing builds or reporting problems. The changelog links firmware milestones to their source and build runs. [Changelog](CHANGELOG.md) · [Build history](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd)
@@ -84,6 +92,13 @@ To arm, hold the switch low with CH2 at neutral for at least half a second, then
 The tested combination is BETAFPV 5CH PWM ESP8285 and DJI O4. OSD rendering may vary with the goggles or video system. The battery percentage is a voltage-based estimate. ESC braking and reverse behavior depend on the ESC configuration.
 
 To report a problem, include the build commit and domain, receiver model, DJI hardware and firmware where relevant, steps to reproduce, and what you expected to happen. For Surface Drive, include the ESC model, AUX channel, and the switch and throttle positions that reproduce the behavior.
+
+## Roadmap
+
+- **Switchable OSD profiles.** Use a spare AUX channel to switch between full and minimal overlays. Keep battery and link warnings visible in both.
+- **Drive mode in the goggles.** Show `DISARM`, `PRECISION` or `FULL` so the driver can confirm the selected mode without looking down at the transmitter.
+- **Receiver and ESC compatibility.** Document tested combinations, including how individual ESCs handle braking and reverse, so builders can use settings that match their hardware.
+- **DJI recording control.** Investigate whether DJI O4 exposes a recording command over UART. A dedicated transmitter button depends on confirming that the Air Unit can start and stop recording through that interface.
 
 ## Build from source
 
