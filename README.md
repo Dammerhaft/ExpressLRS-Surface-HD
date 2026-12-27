@@ -1,8 +1,21 @@
 # ExpressLRS Surface HD
 
-[![Surface HD build](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml/badge.svg?branch=surface-hd)](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd)
+**DJI goggles telemetry and configurable throttle control for surface FPV.**
 
-Surface HD is a receiver firmware fork of ExpressLRS 4.1.0 for surface RC vehicles. It lets a PWM receiver drive a DJI Air Unit with MSP DisplayPort and send calibrated battery voltage to the native DJI display. A setup with the BETAFPV 5CH PWM receiver and a DJI O4 Air Unit has been bench-tested.
+[![Surface HD CI](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml/badge.svg?branch=surface-hd)](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd)
+
+Surface HD is an ExpressLRS 4.1.0 receiver firmware fork for FPV cars, crawlers and other surface RC vehicles. The receiver sends battery voltage and an on-screen display directly to a DJI Air Unit over MSP DisplayPort. A flight controller is optional.
+
+**Bench-tested hardware** · BETAFPV 5CH PWM 2.4 GHz receiver (ESP8285) + DJI O4 Air Unit
+
+[Download Wi-Fi OTA](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd) · [Install](#install-over-wi-fi) · [Wire DJI](#connect-and-configure-dji) · [Set up drive modes](#three-position-drive-switch)
+
+| Feature | What you get |
+| --- | --- |
+| DJI battery telemetry | Calibrated pack voltage in the native DJI display and on the ELRS transmitter |
+| Custom OSD | Link quality, RSSI, steering, throttle and estimated battery charge |
+| In-goggle warnings | Configurable blinking low-battery and low-RSSI alerts |
+| Surface Drive | Three-position disarm, precision and full throttle, plus optional forward dead-zone compensation and acceleration ramp |
 
 ## Hardware and features
 
