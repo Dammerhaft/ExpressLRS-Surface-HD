@@ -2,7 +2,13 @@ name: Surface HD baseline
 on:
   push:
     branches: [surface-hd]
+    tags: ['surface-hd-v*']
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (surface-hd-vX.Y.Z); leave empty for CI only'
+        required: false
+        type: string
 permissions:
   contents: read
 jobs:
@@ -115,3 +121,108 @@ jobs:
           name: BETAFPV-5CH-PWM-ESP8285-WiFi-OTA-${{ matrix.domain }}
           path: src/surface-ota/
           if-no-files-found: error
+
+  release:
+    name: Publish Surface HD pre-release
+    needs: baseline
+    if: >-
+      success() &&
+      (startsWith(github.ref, 'refs/tags/surface-hd-v') ||
+       (github.ref == 'refs/heads/surface-hd' &&
+        ((github.event_name == 'push' && startsWith(github.event.head_commit.message, 'release: surface-hd-v')) ||
+         (github.event_name == 'workflow_dispatch' && inputs.release_tag != ''))))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: surface-hd-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Resolve and validate release tag
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_INPUT: ${{ inputs.release_tag }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          set -euo pipefail
+          if [[ "$REF_TYPE" == tag ]]; then
+            tag="$REF_NAME"
+          elif [[ "$EVENT_NAME" == workflow_dispatch ]]; then
+            tag="$RELEASE_INPUT"
+          else
+            tag="${COMMIT_MESSAGE%%$'\n'*}"
+            tag="${tag#release: }"
+          fi
+          if [[ ! "$tag" =~ ^surface-hd-v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid release tag: $tag"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - name: Download verified board-specific OTA artifacts
+        uses: actions/download-artifact@v8
+        with:
+          pattern: BETAFPV-5CH-PWM-ESP8285-WiFi-OTA-*
+          path: ota-artifacts
+          merge-multiple: false
+      - name: Package release assets
+        env:
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          for domain in ISM_2400 EU_CE_2400; do
+            name="BETAFPV-5CH-PWM-ESP8285-WiFi-OTA-$domain"
+            (
+              cd "ota-artifacts/$name"
+              sha256sum --check --strict SHA256SUMS
+              gzip -t firmware.bin.gz
+              zip -j "../../release-assets/$TAG-$name.zip" firmware.bin.gz SHA256SUMS
+            )
+          done
+          (cd release-assets && sha256sum -- *.zip > SHA256SUMS)
+      - name: Publish release with both regional OTA packages
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          set -euo pipefail
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "::notice::Release $TAG already exists; refusing to replace published assets."
+            gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft,assets | jq -e '.isDraft == false and (.assets | length == 3)' >/dev/null
+            exit 0
+          fi
+          if existing_sha=$(gh api "repos/$GITHUB_REPOSITORY/commits/$TAG" --jq .sha 2>/dev/null); then
+            if [[ "$existing_sha" != "$GITHUB_SHA" ]]; then
+              echo "::error::Existing tag points to a different commit."
+              exit 1
+            fi
+          fi
+          cat > release-notes.md <<EOF
+          Experimental Surface HD pre-release built from commit \`$GITHUB_SHA\`.
+          
+          ## Downloads
+          - **ISM_2400**: for an ISM-domain transmitter.
+          - **EU_CE_2400**: for an EU CE/LBT-domain transmitter.
+          
+          Both archives target the BETAFPV 5CH PWM 2.4 GHz ESP8285 receiver. Extract the ZIP and upload the included \`firmware.bin.gz\` (still compressed) through the receiver Wi-Fi WebUI. Check the included SHA256SUMS before flashing. The separate SHA256SUMS asset verifies the ZIP files.
+          
+          ## Hardware and safety
+          DJI O4 and BETAFPV 5CH PWM ESP8285 are the documented bench-tested combination; this release build is not a new hardware validation. Back up receiver configuration first. Verify ESC neutral, steering, failsafe and recovery with the wheels lifted or motor disconnected before driving. Do not flash an incompatible receiver.
+          
+          See the [installation and configuration instructions](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md) for wiring, calibration and known limitations.
+          
+          EOF
+          cat CHANGELOG.md >> release-notes.md
+          flags=()
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then flags+=(--verify-tag); fi
+          gh release create "$TAG" release-assets/*.zip release-assets/SHA256SUMS \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "ExpressLRS Surface HD ${TAG#surface-hd-}" \
+            --prerelease --latest=false --notes-file release-notes.md "${flags[@]}"

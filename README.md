@@ -8,7 +8,7 @@ Surface HD is an ExpressLRS 4.1.0 receiver firmware fork for FPV cars, crawlers 
 
 **Bench-tested hardware** · BETAFPV 5CH PWM 2.4 GHz receiver (ESP8285) + DJI O4 Air Unit
 
-[Download Wi-Fi OTA](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd) · [Changelog](CHANGELOG.md) · [Install](#install-over-wi-fi) · [Wire DJI](#connect-and-configure-dji) · [Set up drive modes](#three-position-drive-switch)
+[Download Wi-Fi OTA (Releases)](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/releases) · [Development builds](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd) · [Changelog](CHANGELOG.md) · [Install](#install-over-wi-fi) · [Wire DJI](#connect-and-configure-dji) · [Set up drive modes](#three-position-drive-switch)
 
 | Feature | What you get |
 | --- | --- |
@@ -27,7 +27,7 @@ On an FPV car or crawler, the receiver already has the inputs that matter to the
 
 ## Updates and versions
 
-Every successful Surface HD workflow run identifies the firmware by its Git commit. Use that short commit ID and the build domain when comparing builds or reporting problems. The changelog links firmware milestones to their source and build runs. [Changelog](CHANGELOG.md) · [Build history](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd)
+Surface HD publishes versioned pre-releases with both regional board-specific OTA packages and checksums in [Releases](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/releases). Every successful Surface HD workflow run identifies the firmware by its Git commit. Use that short commit ID and the build domain when comparing builds or reporting problems. The changelog links firmware milestones to their source and build runs. [Changelog](CHANGELOG.md) · [Build history](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd)
 
 ## Hardware and features
 
@@ -40,7 +40,7 @@ Every successful Surface HD workflow run identifies the firmware by its Git comm
 ## Install over Wi-Fi
 
 1. Save your receiver settings, especially binding, PWM assignments, failsafe and voltage calibration. Runtime overrides may reset during an update.
-2. Open [GitHub Actions](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd) and select a successful run on `surface-hd`. Download the `BETAFPV-5CH-PWM-ESP8285-WiFi-OTA` artifact that matches your transmitter's regulatory domain. Use `ISM_2400` for ISM and `EU_CE_2400` for EU CE/LBT. The `baseline-*` archives are general-purpose build outputs. [Bench-tested build](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/runs/46755296695)
+2. Open [Releases](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/releases) and download the `BETAFPV-5CH-PWM-ESP8285-WiFi-OTA` ZIP for your transmitter's regulatory domain. For development snapshots, select a successful `surface-hd` run in [GitHub Actions](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/workflows/surface-baseline.yml?query=branch%3Asurface-hd) and download the corresponding artifact. Use `ISM_2400` for ISM and `EU_CE_2400` for EU CE/LBT. The `baseline-*` archives are general-purpose build outputs. [Bench-tested build](https://github.com/Dammerhaft/ExpressLRS-Surface-HD/actions/runs/46755296695)
 3. Extract the ZIP. It contains `firmware.bin.gz` and `SHA256SUMS`. Keep the `.gz` file compressed.
 4. Open the receiver WebUI. In access-point mode, join **ExpressLRS RX** (default password `expresslrs`) and open `http://10.0.0.1`. In **Update**, upload `firmware.bin.gz` and wait for the receiver to reboot. If the updater reports a target mismatch, check the receiver model and the archive before continuing.
 5. Reopen the WebUI and confirm that **Options → Surface DisplayPort OSD** is present. Reload the page after updating.
@@ -113,6 +113,10 @@ PLATFORMIO_BUILD_FLAGS=-DRegulatory_Domain_ISM_2400 pio run -e Unified_ESP8285_2
 ```
 
 For EU CE/LBT builds, use `-DRegulatory_Domain_EU_CE_2400`. The command produces a unified receiver binary. The [Surface HD workflow](.github/workflows/surface-baseline.yml) embeds the BETAFPV board profile, verifies the embedded WebUI and packages the board-specific Wi-Fi OTA for both domains.
+
+### Publishing a new pre-release
+
+After validating a build, push a version tag such as `surface-hd-v0.2.0` from the desired commit on `surface-hd`. The Surface HD workflow rebuilds both domains, verifies the OTA images and publishes a pre-release with the two ZIP archives and SHA256 checksums. Alternatively, use **Actions → Surface HD baseline → Run workflow** on `surface-hd` and enter the version tag in `release_tag`. Leave that field empty for an ordinary CI build. Existing releases are not overwritten.
 
 ## Disclaimer
 
